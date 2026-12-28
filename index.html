@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEINAD AI</title>
+  <style>
+    :root {
+      --bg: #090c14;
+      --surface: #111626;
+      --surface-2: #182036;
+      --border: rgba(124, 140, 255, 0.2);
+      --text: #eef2ff;
+      --muted: #9aa5c4;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --accent: linear-gradient(135deg, var(--blue), var(--purple));
+    }
+    body.light {
+      --bg: #f3f5fb;
+      --surface: #ffffff;
+      --surface-2: #e9eefb;
+      --border: rgba(59, 130, 246, 0.22);
+      --text: #111626;
+      --muted: #52607a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; width: 260px; background: var(--surface);
+      border-right: 1px solid var(--border); padding: 18px 14px; z-index: 30;
+      transform: translateX(-100%); transition: transform .25s ease; display: flex; flex-direction: column; gap: 10px;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; display: none; }
+    .overlay.show { display: block; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; border-bottom: 1px solid var(--border); }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--accent);
+      display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 14px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+      color: var(--text); padding: 11px 12px; border-radius: 10px; cursor: pointer; font-size: 14px;
+    }
+    .nav-btn.active, .nav-btn:hover { background: var(--surface-2); border-color: var(--border); }
+
+    .main { flex: 1; width: 100%; padding: 16px; max-width: 960px; margin: 0 auto; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      position: sticky; top: 0; background: var(--bg); padding: 8px 0 14px; z-index: 10;
+    }
+    .icon-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 9px 12px; border-radius: 10px; cursor: pointer; font-size: 14px;
+    }
+    .badge {
+      font-size: 11px; padding: 4px 9px; border-radius: 999px;
+      background: rgba(139, 92, 246, .18); border: 1px solid rgba(139, 92, 246, .4); color: #c4b5fd;
+    }
+    .hero {
+      background: radial-gradient(circle at top right, rgba(139,92,246,.22), transparent 55%), var(--surface);
+      border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 14px;
+    }
+    .hero h1 { font-size: 22px; margin-bottom: 6px; }
+    .hero p { color: var(--muted); font-size: 14px; }
+    .search, input[type="text"] {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 14px;
+    }
+    .search { margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card small { color: var(--muted); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn-primary {
+      background: var(--accent); color: #fff; border: none; padding: 9px 12px;
+      border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 11px; border-radius: 10px; cursor: pointer; font-size: 13px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .chat-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; min-height: 220px; max-height: 360px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;
+    }
+    .msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+    .msg.user { background: var(--surface-2); align-self: flex-end; max-width: 85%; }
+    .msg.sys { background: rgba(59,130,246,.14); border: 1px solid var(--border); }
+    .task { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--border); gap: 8px; }
+    .done { text-decoration: line-through; color: var(--muted); }
+    .notice {
+      background: rgba(139,92,246,.12); border: 1px solid rgba(139,92,246,.35);
+      padding: 12px; border-radius: 12px; font-size: 13px; color: var(--muted); margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay" id="overlay" onclick="toggleMenu(false)"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">LA</div>
+      <div>
+        <strong>LEINAD AI</strong><br />
+        <small style="color:var(--muted)">Etapa 1 • Base</small>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="home">Início</button>
+    <button class="nav-btn" data-tab="chat">Leinad Chat</button>
+    <button class="nav-btn" data-tab="tools">Leinad Tools</button>
+    <button class="nav-btn" data-tab="organiza">Leinad Organiza</button>
+    <button class="nav-btn" data-tab="status">Planos & Admin</button>
+    <button class="nav-btn" data-tab="config">Configurações</button>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="row">
+        <button class="icon-btn" onclick="toggleMenu(true)">☰ Menu</button>
+        <strong id="pageTitle">Início</strong>
+      </div>
+      <span class="badge" id="topBadge">Plano Gratuito</span>
+    </div>
+
+    <section class="panel active" id="tab-home">
+      <div class="hero">
+        <h1 id="greeting">Olá! Bem-vindo à LEINAD AI</h1>
+        <p>Central organizada de ferramentas. Comece por uma área abaixo ou busque o que precisa.</p>
+      </div>
+      <input class="search" id="searchInput" placeholder="Buscar ferramenta (ex: chat, resumos, tarefas...)" oninput="renderCards()" />
+      <div class="grid" id="cardsGrid"></div>
+    </section>
+
+    <section class="panel" id="tab-chat">
+      <div class="notice">
+        <strong>Modo base:</strong> o backend com API de IA ainda não foi conectado. Mensagens ficam salvas localmente sem simular resposta de IA.
+      </div>
+      <div class="chat-box" id="chatBox"></div>
+      <div class="row" style="margin-bottom:8px">
+        <input type="text" id="chatInput" placeholder="Digite sua mensagem..." />
+        <button class="btn-primary" onclick="sendChat()">Enviar</button>
+      </div>
+      <div class="row">
+        <button class="btn-ghost" onclick="copyLastMsg()">Copiar última</button>
+        <button class="btn-ghost" onclick="clearChat()">Limpar histórico</button>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-tools">
+      <div class="notice">Leinad Tools: estrutura inicial das ferramentas independentes. A geração real entra na etapa da API.</div>
+      <div class="grid" id="toolsGrid"></div>
+    </section>
+
+    <section class="panel" id="tab-organiza">
+      <div class="card">
+        <strong>Leinad Organiza — Tarefas</strong>
+        <div class="row">
+          <input type="text" id="taskInput" placeholder="Nova tarefa ou meta..." />
+          <button class="btn-primary" onclick="addTask()">Adicionar</button>
+        </div>
+        <div id="taskList"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-status">
+      <div class="notice">
+        <strong>Aviso de segurança:</strong> este painel está em <strong>modo demonstração local</strong>. Sem backend e banco (ex.: Supabase), não existe autenticação real de admin.
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="row" style="justify-content:space-between">
+          <strong>Conta atual</strong>
+          <span class="badge" id="roleBadge">Usuário (Gratuito)</span>
+        </div>
+        <small>Pagamentos reais continuam desativados.</small>
+        <div class="row">
+          <button class="btn-ghost" onclick="setDemoRole('admin')">Simular visão Admin (local)</button>
+          <button class="btn-ghost" onclick="setDemoRole('user')">Voltar para Usuário</button>
+        </div>
+      </div>
+      <div class="card" id="adminPanel" style="display:none">
+        <strong>Painel do Administrador (prévia)</strong>
+        <small>Usuários cadastrados, limites e consumo aparecem aqui após conectar o backend.</small>
+        <div class="grid" style="margin-top:6px">
+          <div class="card"><strong>Usuários</strong><small>0 (sem banco)</small></div>
+          <div class="card"><strong>Consumo IA</strong><small>Sem API conectada</small></div>
+        </div>
+        <div id="toolToggles" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-config">
+      <div class="card">
+        <strong>Personalização</strong>
+        <label style="font-size:13px;color:var(--muted)">Seu nome para saudação</label>
+        <input type="text" id="nameInput" placeholder="Ex: Leinad" />
+        <div class="row">
+          <button class="btn-primary" onclick="saveConfig()">Salvar</button>
+          <button class="btn-ghost" onclick="toggleTheme()">Alternar tema</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const AREAS = [
+      { id: 'chat', name: 'Leinad Chat', desc: 'Assistente geral, resumos e traduções.', tab: 'chat' },
+      { id: 'business', name: 'Leinad Business', desc: 'Ideias, nomes, slogans e vendas (em breve API).', tab: 'tools' },
+      { id: 'study', name: 'Leinad Study', desc: 'Explicações, simulados e planos de estudo (em breve API).', tab: 'tools' },
+      { id: 'creator', name: 'Leinad Creator', desc: 'Roteiros e legendas. Vídeo sem integração não ativo.', tab: 'tools' },
+      { id: 'organiza', name: 'Leinad Organiza', desc: 'Listas, metas e tarefas salvas no aparelho.', tab: 'organiza' },
+    ];
+    const TOOLS = [
+      'Gerador de ideias', 'Tradutor de textos', 'Resumidor de textos', 'Corretor de escrita',
+      'Gerador de nomes', 'Criador de e-mails', 'Criador de apresentações', 'Calculadora inteligente',
+      'Planejador de projetos', 'Gerador de perguntas e exercícios'
+    ];
+
+    let state = JSON.parse(localStorage.getItem('leinad_state') || '{}');
+    state.favs = state.favs || ['chat'];
+    state.tasks = state.tasks || [];
+    state.messages = state.messages || [{ role: 'sys', text: 'LEINAD AI iniciada. Conecte um backend seguro com API gratuita na próxima etapa.' }];
+    state.userName = state.userName || '';
+    state.light = !!state.light;
+    state.role = state.role || 'user';
+    state.disabledTools = state.disabledTools || [];
+
+    function saveState() { localStorage.setItem('leinad_state', JSON.stringify(state)); }
+    function toggleMenu(open) {
+      document.getElementById('sidebar').classList.toggle('open', open);
+      document.getElementById('overlay').classList.toggle('show', open);
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab, btn.textContent));
+    });
+
+    function switchTab(tab, title) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.getElementById('pageTitle').textContent = title || tab;
+      toggleMenu(false);
+    }
+
+    function toggleFav(id) {
+      state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : [...state.favs, id];
+      saveState(); renderCards();
+    }
+
+    function renderCards() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const grid = document.getElementById('cardsGrid');
+      const filtered = AREAS.filter(a => (a.name + a.desc).toLowerCase().includes(q));
+      grid.innerHTML = filtered.map(a => {
+        const isFav = state.favs.includes(a.id);
+        return `<div class="card">
+          <strong>${a.name}</strong>
+          <small>${a.desc}</small>
+          <div class="row">
+            <button class="btn-primary" onclick="switchTab('${a.tab}','${a.name}')">Abrir</button>
+            <button class="btn-ghost" onclick="toggleFav('${a.id}')">${isFav ? '★ Favorito' : '☆ Fav'}</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderTools() {
+      document.getElementById('toolsGrid').innerHTML = TOOLS.map(t => {
+        const off = state.disabledTools.includes(t);
+        return `<div class="card"><strong>${t}</strong><small>${off ? 'Desativada pelo admin (demo)' : 'Status: aguardando integração de IA'}</small></div>`;
+      }).join('');
+    }
+
+    function sendChat() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      state.messages.push({ role: 'user', text });
+      state.messages.push({ role: 'sys', text: 'Aviso: sem API conectada no backend. Nenhuma resposta de IA foi inventada.' });
+      input.value = '';
+      saveState(); renderChat();
+    }
+
+    function renderChat() {
+      const box = document.getElementById('chatBox');
+      box.innerHTML = state.messages.map(m => `<div class="msg ${m.role}">${m.text}</div>`).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function copyLastMsg() {
+      const last = state.messages[state.messages.length - 1];
+      if (last && navigator.clipboard) navigator.clipboard.writeText(last.text);
+    }
+    function clearChat() {
+      state.messages = [{ role: 'sys', text: 'Histórico limpo.' }];
+      saveState(); renderChat();
+    }
+
+    function addTask() {
+      const input = document.getElementById('taskInput');
+      const text = input.value.trim();
+      if (!text) return;
+      state.tasks.push({ id: Date.now(), text, done: false });
+      input.value = '';
+      saveState(); renderTasks();
+    }
+    function toggleTask(id) {
+      state.tasks = state.tasks.map(t => t.id === id ? { ...t, done: !t.done } : t);
+      saveState(); renderTasks();
+    }
+    function renderTasks() {
+      document.getElementById('taskList').innerHTML = state.tasks.map(t =>
+        `<div class="task"><span class="${t.done ? 'done' : ''}" onclick="toggleTask(${t.id})">${t.text}</span><button class="btn-ghost" onclick="toggleTask(${t.id})">${t.done ? 'Reabrir' : 'Concluir'}</button></div>`
+      ).join('') || '<small style="color:var(--muted)">Nenhuma tarefa ainda.</small>';
+    }
+
+    function saveConfig() {
+      state.userName = document.getElementById('nameInput').value.trim();
+      saveState(); applyUser();
+    }
+    function toggleTheme() {
+      state.light = !state.light;
+      saveState(); applyUser();
+    }
+    function applyUser() {
+      document.body.classList.toggle('light', state.light);
+      document.getElementById('greeting').textContent = state.userName
+        ? `Olá, ${state.userName}! Bem-vindo à LEINAD AI`
+        : 'Olá! Bem-vindo à LEINAD AI';
+      document.getElementById('nameInput').value = state.userName;
+    }
+
+    function setDemoRole(role) {
+      state.role = role;
+      saveState(); renderAdmin();
+    }
+    function toggleToolAdmin(name) {
+      state.disabledTools = state.disabledTools.includes(name)
+        ? state.disabledTools.filter(t => t !== name)
+        : [...state.disabledTools, name];
+      saveState(); renderAdmin(); renderTools();
+    }
+    function renderAdmin() {
+      const isAdmin = state.role === 'admin';
+      document.getElementById('roleBadge').textContent = isAdmin ? 'Admin (Premium interno)' : 'Usuário (Gratuito)';
+      document.getElementById('topBadge').textContent = isAdmin ? 'Admin • Premium' : 'Plano Gratuito';
+      document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
+      document.getElementById('toolToggles').innerHTML = TOOLS.map(t => {
+        const off = state.disabledTools.includes(t);
+        return `<div class="task"><span>${t}</span><button class="btn-ghost" onclick="toggleToolAdmin('${t}')">${off ? 'Desativada' : 'Ativa'}</button></div>`;
+      }).join('');
+    }
+
+    applyUser(); renderCards(); renderTools(); renderChat(); renderTasks(); renderAdmin();
+  </script>
+</body>
+</html>
