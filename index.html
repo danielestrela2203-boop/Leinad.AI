@@ -48,22 +48,24 @@
 
     .main { flex: 1; width: 100%; padding: 16px; max-width: 960px; margin: 0 auto; }
     .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       position: sticky; top: 0; background: var(--bg); padding: 8px 0 14px; z-index: 10;
     }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    #pageTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; }
     .icon-btn {
       background: var(--surface); border: 1px solid var(--border); color: var(--text);
-      padding: 9px 12px; border-radius: 10px; cursor: pointer; font-size: 14px;
+      padding: 9px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; flex-shrink: 0;
     }
     .badge {
-      font-size: 11px; padding: 4px 9px; border-radius: 999px;
+      font-size: 11px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
       background: rgba(139, 92, 246, .18); border: 1px solid rgba(139, 92, 246, .4); color: #c4b5fd;
     }
     .hero {
       background: radial-gradient(circle at top right, rgba(139,92,246,.22), transparent 55%), var(--surface);
       border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 14px;
     }
-    .hero h1 { font-size: 22px; margin-bottom: 6px; }
+    .hero h1 { font-size: 21px; line-height: 1.25; margin-bottom: 6px; }
     .hero p { color: var(--muted); font-size: 14px; }
     .search, input[type="text"] {
       width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
@@ -92,7 +94,7 @@
       padding: 14px; min-height: 220px; max-height: 360px; overflow-y: auto;
       display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;
     }
-    .msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+    .msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
     .msg.user { background: var(--surface-2); align-self: flex-end; max-width: 85%; }
     .msg.sys { background: rgba(59,130,246,.14); border: 1px solid var(--border); }
     .task { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--border); gap: 8px; }
@@ -111,7 +113,7 @@
       <div class="logo">LA</div>
       <div>
         <strong>LEINAD AI</strong><br />
-        <small style="color:var(--muted)">Etapa 1 • Base</small>
+        <small style="color:var(--muted)">Etapa 2 • Online</small>
       </div>
     </div>
     <button class="nav-btn active" data-tab="home">Início</button>
@@ -124,7 +126,7 @@
 
   <main class="main">
     <div class="topbar">
-      <div class="row">
+      <div class="topbar-left">
         <button class="icon-btn" onclick="toggleMenu(true)">☰ Menu</button>
         <strong id="pageTitle">Início</strong>
       </div>
@@ -142,12 +144,12 @@
 
     <section class="panel" id="tab-chat">
       <div class="notice">
-        <strong>Modo base:</strong> o backend com API de IA ainda não foi conectado. Mensagens ficam salvas localmente sem simular resposta de IA.
+        <strong>Backend conectado:</strong> mensagens vão para <code>/api/chat</code> na Vercel. Se aparecer erro de chave, adicione <code>GEMINI_API_KEY</code> nas variáveis do projeto e faça Redeploy.
       </div>
       <div class="chat-box" id="chatBox"></div>
       <div class="row" style="margin-bottom:8px">
-        <input type="text" id="chatInput" placeholder="Digite sua mensagem..." />
-        <button class="btn-primary" onclick="sendChat()">Enviar</button>
+        <input type="text" id="chatInput" placeholder="Digite sua mensagem..." onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="btn-primary" id="sendBtn" onclick="sendChat()">Enviar</button>
       </div>
       <div class="row">
         <button class="btn-ghost" onclick="copyLastMsg()">Copiar última</button>
@@ -156,7 +158,7 @@
     </section>
 
     <section class="panel" id="tab-tools">
-      <div class="notice">Leinad Tools: estrutura inicial das ferramentas independentes. A geração real entra na etapa da API.</div>
+      <div class="notice">Leinad Tools: estrutura inicial das ferramentas independentes.</div>
       <div class="grid" id="toolsGrid"></div>
     </section>
 
@@ -173,7 +175,7 @@
 
     <section class="panel" id="tab-status">
       <div class="notice">
-        <strong>Aviso de segurança:</strong> este painel está em <strong>modo demonstração local</strong>. Sem backend e banco (ex.: Supabase), não existe autenticação real de admin.
+        <strong>Aviso de segurança:</strong> este painel está em <strong>modo demonstração local</strong>.
       </div>
       <div class="card" style="margin-bottom:12px">
         <div class="row" style="justify-content:space-between">
@@ -188,11 +190,6 @@
       </div>
       <div class="card" id="adminPanel" style="display:none">
         <strong>Painel do Administrador (prévia)</strong>
-        <small>Usuários cadastrados, limites e consumo aparecem aqui após conectar o backend.</small>
-        <div class="grid" style="margin-top:6px">
-          <div class="card"><strong>Usuários</strong><small>0 (sem banco)</small></div>
-          <div class="card"><strong>Consumo IA</strong><small>Sem API conectada</small></div>
-        </div>
         <div id="toolToggles" style="margin-top:8px"></div>
       </div>
     </section>
@@ -201,7 +198,7 @@
       <div class="card">
         <strong>Personalização</strong>
         <label style="font-size:13px;color:var(--muted)">Seu nome para saudação</label>
-        <input type="text" id="nameInput" placeholder="Ex: Leinad" />
+        <input type="text" id="nameInput" placeholder="Ex: Daniel" />
         <div class="row">
           <button class="btn-primary" onclick="saveConfig()">Salvar</button>
           <button class="btn-ghost" onclick="toggleTheme()">Alternar tema</button>
@@ -211,11 +208,12 @@
   </main>
 
   <script>
+    const API_ENDPOINT = '/api/chat';
     const AREAS = [
       { id: 'chat', name: 'Leinad Chat', desc: 'Assistente geral, resumos e traduções.', tab: 'chat' },
-      { id: 'business', name: 'Leinad Business', desc: 'Ideias, nomes, slogans e vendas (em breve API).', tab: 'tools' },
-      { id: 'study', name: 'Leinad Study', desc: 'Explicações, simulados e planos de estudo (em breve API).', tab: 'tools' },
-      { id: 'creator', name: 'Leinad Creator', desc: 'Roteiros e legendas. Vídeo sem integração não ativo.', tab: 'tools' },
+      { id: 'business', name: 'Leinad Business', desc: 'Ideias, nomes, slogans e vendas.', tab: 'tools' },
+      { id: 'study', name: 'Leinad Study', desc: 'Explicações, simulados e planos de estudo.', tab: 'tools' },
+      { id: 'creator', name: 'Leinad Creator', desc: 'Roteiros e legendas.', tab: 'tools' },
       { id: 'organiza', name: 'Leinad Organiza', desc: 'Listas, metas e tarefas salvas no aparelho.', tab: 'organiza' },
     ];
     const TOOLS = [
@@ -227,11 +225,12 @@
     let state = JSON.parse(localStorage.getItem('leinad_state') || '{}');
     state.favs = state.favs || ['chat'];
     state.tasks = state.tasks || [];
-    state.messages = state.messages || [{ role: 'sys', text: 'LEINAD AI iniciada. Conecte um backend seguro com API gratuita na próxima etapa.' }];
+    state.messages = state.messages || [{ role: 'sys', text: 'LEINAD AI pronta. Mande uma mensagem para testar o /api/chat.' }];
     state.userName = state.userName || '';
     state.light = !!state.light;
     state.role = state.role || 'user';
     state.disabledTools = state.disabledTools || [];
+    let sending = false;
 
     function saveState() { localStorage.setItem('leinad_state', JSON.stringify(state)); }
     function toggleMenu(open) {
@@ -276,18 +275,42 @@
     function renderTools() {
       document.getElementById('toolsGrid').innerHTML = TOOLS.map(t => {
         const off = state.disabledTools.includes(t);
-        return `<div class="card"><strong>${t}</strong><small>${off ? 'Desativada pelo admin (demo)' : 'Status: aguardando integração de IA'}</small></div>`;
+        return `<div class="card"><strong>${t}</strong><small>${off ? 'Desativada pelo admin (demo)' : 'Pronta para integrar com /api/chat'}</small></div>`;
       }).join('');
     }
 
-    function sendChat() {
+    async function sendChat() {
+      if (sending) return;
       const input = document.getElementById('chatInput');
+      const btn = document.getElementById('sendBtn');
       const text = input.value.trim();
       if (!text) return;
+
+      sending = true;
+      btn.disabled = true;
       state.messages.push({ role: 'user', text });
-      state.messages.push({ role: 'sys', text: 'Aviso: sem API conectada no backend. Nenhuma resposta de IA foi inventada.' });
+      const pendingIdx = state.messages.push({ role: 'sys', text: 'Pensando...' }) - 1;
       input.value = '';
-      saveState(); renderChat();
+      saveState();
+      renderChat();
+
+      try {
+        const res = await fetch(API_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: text, tool: 'Leinad Chat' })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro no servidor');
+        state.messages[pendingIdx] = { role: 'sys', text: data.reply || 'Sem resposta da IA.' };
+      } catch (err) {
+        state.messages[pendingIdx] = { role: 'sys', text: 'Erro: ' + (err.message || 'falha ao conectar no /api/chat') };
+      } finally {
+        sending = false;
+        btn.disabled = false;
+        saveState();
+        renderChat();
+      }
     }
 
     function renderChat() {
